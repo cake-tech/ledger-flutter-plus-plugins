@@ -39,7 +39,11 @@ Future<String> createTransaction(
   int? lockTime,
 }) async {
   final bech32 = isSegWit && additionals.contains("bech32");
-  final useBip143 = isSegWit || additionals.contains("bip143");
+  final useBip143 = isSegWit ||
+      additionals.contains("bip143") ||
+      additionals.contains("abc") ||
+      additionals.contains("gold") ||
+      additionals.contains("cashaddr");
 
   final lockTimeBuffer = ByteDataWriter()
     ..writeUint32(lockTime ?? 0, Endian.little);

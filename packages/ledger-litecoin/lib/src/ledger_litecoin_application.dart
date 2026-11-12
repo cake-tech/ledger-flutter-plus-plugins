@@ -93,9 +93,9 @@ class LitecoinLedgerApp {
   /// Get the parity of the first byte (sequence) : P
   /// Add 27 to P if the public key is not compressed, otherwise add 31 to P
   /// Return the Base64 encoded version of P || r || s
-  Future<Uint8List> signMessage(Uint8List message) =>
+  Future<Uint8List> signMessage({required Uint8List message, String? signDerivationPath}) =>
       connection.sendOperation<Uint8List>(
-        LitecoinSignMsgOperation(message, derivationPath),
+        LitecoinSignMsgOperation(message, signDerivationPath ?? derivationPath),
         transformer: transformer,
       );
 

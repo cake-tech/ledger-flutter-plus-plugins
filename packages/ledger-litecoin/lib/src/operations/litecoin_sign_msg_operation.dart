@@ -15,9 +15,9 @@ class LitecoinSignMsgOperation extends LedgerOperation<Uint8List> {
   /// If the path is not standard, an error is returned
   final String derivationPath;
 
-  /// The [message] to sign is the magic "\x18Bitcoin Signed Message:\n" -
-  /// followed by the length of the message to sign on 1 byte
-  /// (if requested) followed by the binary content of the message
+  /// The raw [message] to sign. The device prepends the coin's magic header
+  /// (e.g. "\x19Litecoin Signed Message:\n") and the varint length itself,
+  /// so don't add them here. Must not be empty.
   final Uint8List message;
 
   LitecoinSignMsgOperation(this.message, this.derivationPath);
@@ -43,7 +43,7 @@ class LitecoinSignMsgOperation extends LedgerOperation<Uint8List> {
     final writer = ByteDataWriter()
       ..writeUint8(btcCLA)
       ..writeUint8(signMessageINS)
-      ..writeUint8(0x80)
+      ..writeUint8(0x00)
       ..writeUint8(0x80)
       ..writeUint8(chunkSize)
       ..write(message.sublist(offset, offset + chunkSize));
@@ -83,10 +83,6 @@ class LitecoinSignMsgOperation extends LedgerOperation<Uint8List> {
 
     offset = firstChunkSize;
 
-
-    print(message.length);
-    print(firstChunkSize);
-    print(offset);
     while (offset < message.length) {
       final chunkSize =
           offset + 150 > message.length ? message.length - offset : 150;
@@ -100,6 +96,7 @@ class LitecoinSignMsgOperation extends LedgerOperation<Uint8List> {
       ..writeUint8(signMessageINS)
       ..writeUint8(0x80)
       ..writeUint8(0x00)
+      ..writeUint8(0x01)
       ..writeUint8(0x00);
 
     outputs.add(endOutput.toBytes());

@@ -4,6 +4,7 @@ import 'package:ledger_flutter_plus/ledger_flutter_plus_dart.dart';
 import 'package:ledger_litecoin/src/ledger/litecoin_instructions.dart';
 import 'package:ledger_litecoin/src/utils/bip32_path_helper.dart';
 import 'package:ledger_litecoin/src/utils/bip32_path_to_buffer.dart';
+import 'package:ledger_litecoin/src/utils/message_signature.dart';
 
 /// This command is used to sign message using a private key.
 ///
@@ -22,12 +23,6 @@ class LitecoinSignMsgOperation extends LedgerComplexOperation<Uint8List> {
 
   const LitecoinSignMsgOperation(this.message, this.derivationPath);
 
-  // The signature is returned using the standard ASN-1 encoding.
-  // To convert it to the proprietary Bitcoin-QT format, the host has to :
-  //
-  // Get the parity of the first byte (sequence) : P
-  // Add 27 to P if the public key is not compressed, otherwise add 31 to P
-  // Return the Base64 encoded version of P || r || s
   @override
   Future<Uint8List> invoke(LedgerSendFct send) async {
     final path = BIPPath.fromString(derivationPath).toPathArray();
@@ -60,7 +55,7 @@ class LitecoinSignMsgOperation extends LedgerComplexOperation<Uint8List> {
     final response = reader.read(reader.remainingLength);
 
     // Strip the trailing status word (9000)
-    return response.sublist(0, response.length - 2);
+    return toCompactMessageSignature(response.sublist(0, response.length - 2));
   }
 
   LedgerSimpleOperation _apdu(int p1, int p2, Uint8List data) =>

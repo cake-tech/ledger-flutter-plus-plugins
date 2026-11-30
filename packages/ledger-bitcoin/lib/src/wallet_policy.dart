@@ -24,10 +24,13 @@ class WalletPolicy {
     final keyBuffers = keys.map((k) => ascii.encode(k));
     final merkle = Merkle(keyBuffers.map((k) => hashLeaf(k)).toList());
 
+    final descriptorTemplateBuffer = ascii.encode(descriptorTemplate);
+
     final buf = BufferWriter()
-      ..writeUInt8(0x01) // wallet type (policy map)
+      ..writeUInt8(0x02) // wallet type (policy map, version 2)
       ..writeVarSlice(ascii.encode(name)) // empty string for default wallets
-      ..writeVarSlice(ascii.encode(descriptorTemplate))
+      ..writeVarInt(descriptorTemplateBuffer.length)
+      ..writeSlice(sha256Hasher(descriptorTemplateBuffer))
       ..writeVarInt(keys.length)
       ..writeSlice(merkle.root);
     return buf.buffer();
@@ -36,20 +39,20 @@ class WalletPolicy {
 
 /// Legacy addresses as per BIP-44
 class LegacyWalletPolicy extends WalletPolicy {
-  LegacyWalletPolicy(List<String> keys) : super("", "pkh(@0)", keys);
+  LegacyWalletPolicy(List<String> keys) : super("", "pkh(@0/**)", keys);
 }
 
 /// Native segwit addresses per BIP-84
 class NativeSegwitWalletPolicy extends WalletPolicy {
-  NativeSegwitWalletPolicy(List<String> keys) : super("", "wpkh(@0)", keys);
+  NativeSegwitWalletPolicy(List<String> keys) : super("", "wpkh(@0/**)", keys);
 }
 
 /// Nested segwit addresses as per BIP-49
 class NestedSegwitWalletPolicy extends WalletPolicy {
-  NestedSegwitWalletPolicy(List<String> keys) : super("", "sh(wpkh(@0))", keys);
+  NestedSegwitWalletPolicy(List<String> keys) : super("", "sh(wpkh(@0/**))", keys);
 }
 
 /// Single Key P2TR as per BIP-86
 class TaprootWalletPolicy extends WalletPolicy {
-  TaprootWalletPolicy(List<String> keys) : super("", "tr(@0)", keys);
+  TaprootWalletPolicy(List<String> keys) : super("", "tr(@0/**)", keys);
 }

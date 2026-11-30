@@ -46,7 +46,7 @@ class BitcoinLedgerApp {
       path: bipPath,
       accountXPub: accountXPub,
       masterFingerprint: masterFingerprint,
-      descrTempl: "wpkh(@0)",
+      descrTempl: "wpkh(@0/**)",
       display: false,
     );
     return [addr.toAsciiString()];
@@ -98,16 +98,14 @@ class BitcoinLedgerApp {
   }
 
   /// Registers a wallet policy on the device, after validating it with the user.
-  /// [walletName] is shown on-screen to identify the wallet
-  /// [descriptorTemplate] the wallet policy template (e.g. `wsh(sortedmulti(2,@0/**,@1/**))`)
-  /// [keys] the keys referenced by the template, with key origin information
+  /// [walletPolicy] the named policy to register (e.g. `wsh(sortedmulti(2,@0/**,@1/**))`)
   /// Returns the 32-byte wallet id and the 32-byte wallet HMAC
   Future<({Uint8List walletId, Uint8List walletHMAC})> registerWallet({
     required WalletPolicy walletPolicy,
   }) async {
     final clientInterpreter = ClientCommandInterpreter(() {})
       ..addKnownList(walletPolicy.keys.map((k) => ascii.encode(k)).toList())
-      ..addKnownPreimage(walletPolicy.serialize());
+      ..addKnownPreimage(ascii.encode(walletPolicy.descriptorTemplate));
 
     final response = await connection.runFlow(
         BitcoinRegisterWalletOperation(walletPolicy: walletPolicy), clientInterpreter);
@@ -150,6 +148,7 @@ class BitcoinLedgerApp {
   }) async {
     final clientInterpreter = ClientCommandInterpreter(() {});
     clientInterpreter.addKnownList(policy.keys.map((k) => ascii.encode(k)).toList());
+    clientInterpreter.addKnownPreimage(ascii.encode(policy.descriptorTemplate));
     clientInterpreter.addKnownPreimage(policy.serialize());
 
     return await connection.runFlow(
@@ -190,6 +189,7 @@ class BitcoinLedgerApp {
     // prepare ClientCommandInterpreter
     final clientInterpreter = ClientCommandInterpreter(() {})
       ..addKnownList(walletPolicy.keys.map((k) => ascii.encode(k)).toList())
+      ..addKnownPreimage(ascii.encode(walletPolicy.descriptorTemplate))
       ..addKnownPreimage(walletPolicy.serialize())
       ..addKnownMapping(merkelizedPsbt.globalMerkleMap);
 

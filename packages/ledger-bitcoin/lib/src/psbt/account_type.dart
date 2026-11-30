@@ -145,7 +145,7 @@ class p2pkh extends SingleKeyAccount {
       psbt.setOutputBip32Derivation(i, pubkey, masterFp, path);
 
   @override
-  String getDescriptorTemplate() => "pkh(@0)";
+  String getDescriptorTemplate() => "pkh(@0/**)";
 }
 
 class p2tr extends SingleKeyAccount {
@@ -178,7 +178,7 @@ class p2tr extends SingleKeyAccount {
   }
 
   @override
-  String getDescriptorTemplate() => "tr(@0)";
+  String getDescriptorTemplate() => "tr(@0/**)";
 
   // The following two functions are copied from wallet-btc and adapted.
   // They should be moved to a library to avoid code reuse.
@@ -261,7 +261,7 @@ class p2wpkhWrapped extends SingleKeyAccount {
   }
 
   @override
-  String getDescriptorTemplate() => "sh(wpkh(@0))";
+  String getDescriptorTemplate() => "sh(wpkh(@0/**))";
 
   Uint8List _createRedeemScript(Uint8List pubkey) {
     final pubkeyHash = hashPublicKey(pubkey);
@@ -299,5 +299,5 @@ class p2wpkh extends SingleKeyAccount {
       psbt.setOutputBip32Derivation(i, pubkey, masterFp, path);
 
   @override
-  String getDescriptorTemplate() => "wpkh(@0)";
+  String getDescriptorTemplate() => "wpkh(@0/**)";
 }

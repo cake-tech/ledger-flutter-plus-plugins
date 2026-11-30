@@ -26,7 +26,7 @@ class WalletPolicy {
 
     final buf = BufferWriter()
       ..writeUInt8(0x01) // wallet type (policy map)
-      ..writeUInt8(0) // length of wallet name (empty string for default wallets)
+      ..writeVarSlice(ascii.encode(name)) // empty string for default wallets
       ..writeVarSlice(ascii.encode(descriptorTemplate))
       ..writeVarInt(keys.length)
       ..writeSlice(merkle.root);

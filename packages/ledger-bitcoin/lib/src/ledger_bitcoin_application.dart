@@ -7,6 +7,7 @@ import 'package:ledger_bitcoin/src/client_command_interpreter.dart';
 import 'package:ledger_bitcoin/src/ledger_app_version.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_extended_public_key_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_master_fingerprint_operation.dart';
+import 'package:ledger_bitcoin/src/operations/bitcoin_register_wallet_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_sign_message_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_sign_psbt_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_version_operation.dart';
@@ -37,11 +38,9 @@ class BitcoinLedgerApp {
   });
 
   Future<List<String>> getAccounts({String? accountsDerivationPath}) async {
-    final bipPath =
-        BIPPath.fromString(accountsDerivationPath ?? derivationPath);
+    final bipPath = BIPPath.fromString(accountsDerivationPath ?? derivationPath);
     final masterFingerprint = await getMasterFingerprint();
-    final accountXPub = await getXPubKey(
-        derivationPath: bipPath.toHardenedBIPPath().toString());
+    final accountXPub = await getXPubKey(derivationPath: bipPath.toHardenedBIPPath().toString());
 
     final addr = await _getWalletAddress(
       path: bipPath,
@@ -53,23 +52,19 @@ class BitcoinLedgerApp {
     return [addr.toAsciiString()];
   }
 
-  Future<LedgerAppVersion> getVersion(LedgerDevice device) =>
-      connection.sendOperation<LedgerAppVersion>(BitcoinVersionOperation(),
-          transformer: transformer);
+  Future<LedgerAppVersion> getVersion(LedgerDevice device) => connection
+      .sendOperation<LedgerAppVersion>(BitcoinVersionOperation(), transformer: transformer);
 
   /// Returns an extended public key at the given derivation path, serialized as per BIP-32
-  Future<String> getXPubKey(
-          {required String derivationPath, bool displayPublicKey = false}) =>
+  Future<String> getXPubKey({required String derivationPath, bool displayPublicKey = false}) =>
       connection.sendOperation<String>(
           BitcoinExtendedPublicKeyOperation(
-              displayPublicKey: displayPublicKey,
-              derivationPath: derivationPath),
+              displayPublicKey: displayPublicKey, derivationPath: derivationPath),
           transformer: transformer);
 
   /// Returns the fingerprint of the master public key
-  Future<Uint8List> getMasterFingerprint() =>
-      connection.sendOperation<Uint8List>(BitcoinMasterFingerprintOperation(),
-          transformer: transformer);
+  Future<Uint8List> getMasterFingerprint() => connection
+      .sendOperation<Uint8List>(BitcoinMasterFingerprintOperation(), transformer: transformer);
 
   Future<Uint8List> signTransaction(Uint8List transaction) {
     final psbt = PsbtV2();
@@ -78,8 +73,7 @@ class BitcoinLedgerApp {
   }
 
   // Base 64 Encoded v, r, s
-  Future<Uint8List> signMessage(
-      {required Uint8List message, String? signDerivationPath}) async {
+  Future<Uint8List> signMessage({required Uint8List message, String? signDerivationPath}) async {
     final clientInterpreter = ClientCommandInterpreter(() => {});
 
     // prepare ClientCommandInterpreter
@@ -103,6 +97,28 @@ class BitcoinLedgerApp {
     );
   }
 
+  /// Registers a wallet policy on the device, after validating it with the user.
+  /// [walletName] is shown on-screen to identify the wallet
+  /// [descriptorTemplate] the wallet policy template (e.g. `wsh(sortedmulti(2,@0/**,@1/**))`)
+  /// [keys] the keys referenced by the template, with key origin information
+  /// Returns the 32-byte wallet id and the 32-byte wallet HMAC
+  Future<({Uint8List walletId, Uint8List walletHMAC})> registerWallet({
+    required WalletPolicy walletPolicy,
+  }) async {
+    final clientInterpreter = ClientCommandInterpreter(() {})
+      ..addKnownList(walletPolicy.keys.map((k) => ascii.encode(k)).toList())
+      ..addKnownPreimage(walletPolicy.serialize());
+
+    final response = await connection.runFlow(
+        BitcoinRegisterWalletOperation(walletPolicy: walletPolicy), clientInterpreter);
+
+    if (response.length != 64) {
+      throw Exception("Invalid response length: ${response.length}");
+    }
+
+    return (walletId: response.sublist(0, 32), walletHMAC: response.sublist(32));
+  }
+
   Future<Uint8List> _getWalletAddress({
     required BIPPath path,
     required String accountXPub,
@@ -115,8 +131,8 @@ class BitcoinLedgerApp {
 
     if (accountPath.length + 2 != pathElements.length) return Uint8List(0);
 
-    final policy = WalletPolicy("", descrTempl,
-        [createKey(masterFingerprint, accountPath, accountXPub)]);
+    final policy =
+        WalletPolicy("", descrTempl, [createKey(masterFingerprint, accountPath, accountXPub)]);
     final changeAndIndex = pathElements.sublist(pathElements.length - 2);
 
     return _getWalletAddressWithPolicy(
@@ -133,8 +149,7 @@ class BitcoinLedgerApp {
     required bool display,
   }) async {
     final clientInterpreter = ClientCommandInterpreter(() {});
-    clientInterpreter
-        .addKnownList(policy.keys.map((k) => ascii.encode(k)).toList());
+    clientInterpreter.addKnownList(policy.keys.map((k) => ascii.encode(k)).toList());
     clientInterpreter.addKnownPreimage(policy.serialize());
 
     return await connection.runFlow(
@@ -153,8 +168,7 @@ class BitcoinLedgerApp {
   }) async {
     final bipPath = BIPPath.fromString(derivationPath);
     final masterFingerprint = await getMasterFingerprint();
-    final accountXPub = await getXPubKey(
-        derivationPath: bipPath.toHardenedBIPPath().toString());
+    final accountXPub = await getXPubKey(derivationPath: bipPath.toHardenedBIPPath().toString());
 
     return _signPsbt(
         psbt: psbt,

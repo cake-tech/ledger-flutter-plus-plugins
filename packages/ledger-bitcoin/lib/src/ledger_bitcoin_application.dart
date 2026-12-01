@@ -12,12 +12,12 @@ import 'package:ledger_bitcoin/src/operations/bitcoin_sign_message_operation.dar
 import 'package:ledger_bitcoin/src/operations/bitcoin_sign_psbt_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_version_operation.dart';
 import 'package:ledger_bitcoin/src/operations/bitcoin_wallet_address_operation.dart';
-import 'package:ledger_bitcoin/src/psbt/constants.dart';
 import 'package:ledger_bitcoin/src/psbt/merkelized_psbt.dart';
 import 'package:ledger_bitcoin/src/psbt/psbt_extractor.dart';
 import 'package:ledger_bitcoin/src/psbt/psbt_finalizer.dart';
 import 'package:ledger_bitcoin/src/psbt/psbtv2.dart';
 import 'package:ledger_bitcoin/src/utils/bip32_path.dart';
+import 'package:ledger_bitcoin/src/utils/buffer_reader.dart';
 import 'package:ledger_bitcoin/src/utils/create_key_helper.dart';
 import 'package:ledger_bitcoin/src/utils/ledger_extension.dart';
 import 'package:ledger_bitcoin/src/utils/merkle/merkle.dart';
@@ -169,13 +169,25 @@ class BitcoinLedgerApp {
     final masterFingerprint = await getMasterFingerprint();
     final accountXPub = await getXPubKey(derivationPath: bipPath.toHardenedBIPPath().toString());
 
-    return _signPsbt(
-        psbt: psbt,
-        walletPolicy: NativeSegwitWalletPolicy(
-            [createKey(masterFingerprint, bipPath.hardenedPath, accountXPub)]));
+    psbt = await _signPsbt(
+      psbt: psbt,
+      walletPolicy: NativeSegwitWalletPolicy(
+        [createKey(masterFingerprint, bipPath.hardenedPath, accountXPub)],
+      ),
+    );
+
+    psbt.finalize();
+    return psbt.extract();
   }
 
-  Future<Uint8List> _signPsbt({
+  Future<PsbtV2> signMultisigPsbt({
+    required PsbtV2 psbt,
+    required WalletPolicy walletPolicy,
+    required Uint8List walletHMAC,
+  }) => _signPsbt(psbt: psbt, walletPolicy: walletPolicy, walletHMAC: walletHMAC);
+
+
+  Future<PsbtV2> _signPsbt({
     required PsbtV2 psbt,
     required WalletPolicy walletPolicy,
     Uint8List? walletHMAC,
@@ -216,35 +228,29 @@ class BitcoinLedgerApp {
           inputCount: merkelizedPsbt.getGlobalInputCount(),
           inputsMapsRoot: inputMapsRoot,
           outputCount: merkelizedPsbt.getGlobalOutputCount(),
-          outputsMapsRoot: outputMapsRoot),
+          outputsMapsRoot: outputMapsRoot,
+          walletHMAC: walletHMAC,
+      ),
       clientInterpreter,
     );
 
-    final yielded = clientInterpreter.yielded;
+    // The results yielded via the YIELD command respect the following format: <input_index> <pubkey_augm_len> <pubkey_augm> <signature>
+    for (final inputAndSig in clientInterpreter.yielded) {
+      final reader = BufferReader(inputAndSig);
+      final inputIndex = reader.readVarInt();
+      final pubkeyAugm = reader.readSlice(reader.readUInt8());
+      final signature = reader.readSlice(reader.available());
 
-    final sigs = <int, Uint8List>{};
-    for (final inputAndSig in yielded) {
-      sigs[inputAndSig[0]] = inputAndSig.sublist(1);
+      if (pubkeyAugm.length == 33) {
+        psbt.setInputPartialSig(inputIndex, pubkeyAugm, signature);
+      } else if (pubkeyAugm.length == 32) {
+        psbt.setInputTapKeySig(inputIndex, signature);
+      } else {
+        // 64 bytes: x-only pubkey + leaf hash -> taproot script path signature
+        throw Exception('Taproot script path signatures are not supported (input $inputIndex)');
+      }
     }
 
-    sigs.forEach((k, v) {
-      // Note: Looking at BIP32 derivation does not work in the generic case,
-      // since some inputs might not have a BIP32-derived pubkey.
-      final pubkeys = psbt.getInputKeyDatas(k, PSBTIn.bip32Derivation);
-      if (pubkeys.length != 1) {
-        // No legacy BIP32_DERIVATION, assume we're using taproot.
-        final pubkey = psbt.getInputKeyDatas(k, PSBTIn.tapBip32Derivation);
-        if (pubkey.isEmpty) {
-          throw Exception('Missing pubkey derivation for input $k');
-        }
-        psbt.setInputTapKeySig(k, v);
-      } else {
-        final pubkey = pubkeys[0];
-        psbt.setInputPartialSig(k, pubkey, v);
-      }
-    });
-
-    psbt.finalize();
-    return psbt.extract();
+    return psbt;
   }
 }

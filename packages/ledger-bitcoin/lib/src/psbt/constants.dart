@@ -19,6 +19,7 @@ enum PSBTIn {
   partialSig(0x02),
   sighashType(0x03),
   redeemScript(0x04),
+  witnessScript(0x05),
   bip32Derivation(0x06),
   finalScriptsig(0x07),
   finalScriptwitness(0x08),
@@ -35,6 +36,7 @@ enum PSBTIn {
 
 enum PSBTOut {
   redeemScript(0x00),
+  witnessScript(0x01),
   bip32Derivation(0x02),
   amount(0x03), // Exclude for v0
   script(0x04), // Exclude for v0

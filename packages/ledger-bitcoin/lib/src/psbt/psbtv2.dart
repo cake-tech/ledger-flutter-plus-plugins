@@ -103,6 +103,12 @@ class PsbtV2 {
   Uint8List? getInputRedeemScript(int inputIndex) =>
       _getInputOptional(inputIndex, PSBTIn.redeemScript, _b());
 
+  void setInputWitnessScript(int inputIndex, Uint8List witnessScript) =>
+      _setInput(inputIndex, PSBTIn.witnessScript, _b(), witnessScript);
+
+  Uint8List? getInputWitnessScript(int inputIndex) =>
+      _getInputOptional(inputIndex, PSBTIn.witnessScript, _b());
+
   void setInputBip32Derivation(int inputIndex, Uint8List pubkey,
       Uint8List masterFingerprint, List<int> path) {
     if (pubkey.length != 33) {
@@ -182,6 +188,12 @@ class PsbtV2 {
 
   Uint8List getOutputRedeemScript(int outputIndex) =>
       _getOutput(outputIndex, PSBTOut.redeemScript, _b());
+
+  void setOutputWitnessScript(int outputIndex, Uint8List witnessScript) =>
+      _setOutput(outputIndex, PSBTOut.witnessScript, _b(), witnessScript);
+
+  Uint8List getOutputWitnessScript(int outputIndex) =>
+      _getOutput(outputIndex, PSBTOut.witnessScript, _b());
 
   void setOutputBip32Derivation(
           int outputIndex, Uint8List pubkey, Uint8List masterFingerprint, List<int> path) =>

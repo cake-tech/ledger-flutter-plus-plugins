@@ -34,7 +34,7 @@ class BitcoinSignPsbtOperation extends LedgerInputOperation<Uint8List> {
   int get p1 => 0x00;
 
   @override
-  int get p2 => 0x00;
+  int get p2 => 0x01;
 
   @override
   Future<Uint8List> writeInputData() async {
